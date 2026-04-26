@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Curve Beta Maps</title>
+  <meta name="theme-color" content="#09090b" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root{
+      --bg:#09090b;--panel:#18181b;--panel2:#27272a;--border:#3f3f46;
+      --text:#fafafa;--muted:#a1a1aa;--accent:#f97316;--accentSoft:#fdba74;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:#09090b;color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    .app{max-width:430px;min-height:100vh;margin:0 auto;background:var(--bg);border-left:1px solid #202026;border-right:1px solid #202026;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+    .screen{display:none;min-height:100vh;padding-bottom:92px}.screen.active{display:block}
+    .header{position:sticky;top:0;z-index:20;background:rgba(9,9,11,.96);backdrop-filter:blur(10px);border-bottom:1px solid #202026;padding:18px 18px 14px}
+    .eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accentSoft);margin-bottom:8px}
+    .title{font-size:22px;line-height:1.15;font-weight:800}.subtitle{margin-top:6px;color:var(--muted);font-size:13px;line-height:1.45}
+    h1,h2,h3,p{margin:0}
+    .content{padding:16px;display:flex;flex-direction:column;gap:16px}
+    .card{background:var(--panel);border:1px solid #222228;border-radius:24px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .hero{min-height:160px;margin:-16px -16px 16px;border-radius:24px 24px 0 0;padding:16px;display:flex;align-items:end;background:radial-gradient(circle at top left,rgba(249,115,22,.28),transparent 35%),linear-gradient(135deg,rgba(249,115,22,.14),#202024 48%,#09090b)}
+    .routeHero{min-height:220px;display:flex;align-items:end;background:radial-gradient(circle at top left,rgba(249,115,22,.30),transparent 35%),linear-gradient(135deg,rgba(249,115,22,.18),#202024 55%,#09090b)}
+    .chip{display:inline-flex;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.24);border-radius:999px;padding:7px 12px;font-size:12px;margin-right:8px;margin-top:8px}
+    .pillRow{display:flex;gap:8px;overflow:auto;margin-top:14px;padding-bottom:2px}
+    .pill{white-space:nowrap;padding:10px 14px;font-size:13px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text)}
+    .pill.active{border-color:var(--accent);background:rgba(249,115,22,.10);color:var(--accentSoft)}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.metrics.two{grid-template-columns:repeat(2,1fr)}
+    .metric{background:var(--panel2);border-radius:18px;padding:12px;text-align:center}
+    .metric .label{font-size:12px;color:var(--muted);margin-bottom:8px}.metric .value{font-size:14px;font-weight:800}
+    .desc{margin-top:14px;color:#d4d4d8;font-size:14px;line-height:1.6}
+    .tagList{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+    .tag{font-size:12px;color:#d4d4d8;background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:8px 12px}
+    button{font:inherit;border:none;cursor:pointer}.btn{border-radius:18px;padding:13px 14px;font-weight:800}.primary{background:var(--accent);color:black}.secondary{background:transparent;color:var(--text);border:1px solid var(--border)}.btn.active{background:rgba(249,115,22,.14);border-color:var(--accent);color:var(--accentSoft)}
+    .btnGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:16px}.btnGrid.three{grid-template-columns:repeat(3,1fr)}
+    .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:rgba(9,9,11,.96);backdrop-filter:blur(10px);border-top:1px solid #202026;display:grid;grid-template-columns:repeat(5,1fr);z-index:30;padding:10px 8px 12px}
+    .nav button{background:none;color:#71717a;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0}.nav button.active{color:var(--accentSoft)}.nav .icon{font-size:18px}
+    .topAction{width:42px;height:42px;border-radius:16px;display:flex;align-items:center;justify-content:center;border:1px solid #36363d;background:#141418;color:#fff;font-size:18px;flex:0 0 auto}
+    .leafletWrap{height:240px;border-radius:22px;overflow:hidden;border:1px solid #232329;margin-top:14px}.leafletWrap.big{height:300px}.leaflet-container{height:100%;width:100%;background:#0f0f12}
+    input{width:100%;background:#0f0f12;border:1px solid #393943;color:white;border-radius:18px;padding:14px 15px;font:inherit;outline:none}
+    .inline{display:flex;gap:8px}.inline input{flex:1}
+    .suggestions{display:flex;gap:8px;overflow:auto;margin-top:12px}.suggestion{white-space:nowrap;border:1px solid var(--border);background:transparent;color:#d4d4d8;border-radius:999px;padding:8px 12px;font-size:12px}
+    .list{display:flex;flex-direction:column;gap:10px;margin-top:14px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f0f12;border:1px solid #232329;border-radius:18px;padding:14px}
+    .small{margin-top:8px;font-size:12px;color:var(--muted)}
+    .autocomplete-wrapper{position:relative;width:100%;display:block}
+    .autocomplete-dropdown{position:absolute;top:100%;left:0;right:0;background:var(--panel);border:1px solid #3f3f46;border-top:none;border-radius:0 0 18px 18px;max-height:280px;overflow-y:auto;z-index:100;display:none;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .autocomplete-dropdown.show{display:block}
+    .autocomplete-item{padding:12px 15px;cursor:pointer;border-bottom:1px solid #232329;font-size:14px;color:#d4d4d8;transition:.15s ease}
+    .autocomplete-item:hover{background:#27272a;color:var(--accentSoft)}
+    .autocomplete-item:last-child{border-bottom:none}
+    .autocomplete-loading{padding:12px 15px;font-size:13px;color:var(--muted);text-align:center}
+
+    .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;max-width:360px;width:calc(100% - 32px);background:#18181b;border:1px solid #32323a;color:#fff;padding:14px 16px;border-radius:18px;z-index:60;box-shadow:0 14px 40px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s ease;font-size:14px}.toast.show{opacity:1}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section id="home" class="screen active"></section>
+    <section id="detail" class="screen"></section>
+    <section id="create" class="screen"></section>
+    <section id="saved" class="screen"></section>
+    <section id="map" class="screen"></section>
+    <section id="profile" class="screen"></section>
+
+    <nav class="nav">
+      <button data-nav="home" class="active"><span class="icon">⌂</span><span>Home</span></button>
+      <button data-nav="map"><span class="icon">🗺️</span><span>Mappa</span></button>
+      <button data-nav="create"><span class="icon">＋</span><span>Crea</span></button>
+      <button data-nav="saved"><span class="icon">♥</span><span>Salvati</span></button>
+      <button data-nav="profile"><span class="icon">👤</span><span>Profilo</span></button>
+    </nav>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const defaultRoutes = [
+      {
+        id:1,name:"Lago + Passo del Sempione",distance:142,duration:"3h 20m",level:"Medio",region:"Piemonte",type:"Mezza giornata",
+        description:"Un giro panoramico tra lago, salite pulite e curve veloci perfette per una mezza giornata.",
+        short:"Lago, salita iconica e tante curve pulite.",
+        stops:["Arona","Domodossola","Passo del Sempione"], coords:[[45.7586,8.5585],[46.1150,8.2936],[46.2477,8.0296]],
+        curves:84,elevation:"+1.640 m",surface:"Asfalto buono",completed:false,favorite:true,
+        highlights:["Panorama sul lago nella prima parte","Salita regolare con curve ampie","Sosta biker-friendly a Domodossola","Arrivo iconico al passo"]
+      },
+      {
+        id:2,name:"Langhe Ride",distance:96,duration:"2h 10m",level:"Facile",region:"Piemonte",type:"Breve",
+        description:"Colline, vigneti e strade scorrevoli. Perfetto per un giro rilassato con sosta pranzo.",
+        short:"Colline, curve morbide e pranzo nelle Langhe.",
+        stops:["Alba","Barolo","La Morra"], coords:[[44.7001,8.0353],[44.6090,7.9420],[44.6370,7.9333]],
+        curves:49,elevation:"+620 m",surface:"Ottimo",completed:true,favorite:false,
+        highlights:["Strade super scorrevoli","Paesaggi da contenuto social","Perfetto per gruppi misti"]
+      },
+      {
+        id:3,name:"Curve sul Garda",distance:178,duration:"4h 05m",level:"Esperto",region:"Lombardia",type:"Giornata intera",
+        description:"Vista lago, tornanti e tratti tecnici: uno dei giri più iconici da fare in moto.",
+        short:"Vista lago e tornanti veri.",
+        stops:["Desenzano","Riva del Garda","Limone"], coords:[[45.4718,10.5354],[45.8850,10.8420],[45.8127,10.7919]],
+        curves:112,elevation:"+1.210 m",surface:"Buono",completed:false,favorite:true,
+        highlights:["Vista lago costante","Road feeling più tecnico","Perfetto per uscita premium"]
+      }
+    ];
+
+    const SUGGESTIONS = ["Lago Maggiore","Domodossola","Passo del Sempione","Barolo","Riva del Garda"];
+    const COORDS = {
+      "Milano":[45.4642,9.1900],
+      "Lago Maggiore":[45.9237,8.6535],
+      "Domodossola":[46.1150,8.2936],
+      "Passo del Sempione":[46.2477,8.0296],
+      "Barolo":[44.6090,7.9420],
+      "Riva del Garda":[45.8850,10.8420]
+    };
+    const DEFAULT_CENTER = [45.4642,9.1900];
+    const REGION_OPTIONS = ["Tutti","Piemonte","Lombardia","Custom"];
+    const LEVEL_OPTIONS = ["Tutti","Facile","Medio","Esperto"];
+    const TYPE_OPTIONS = ["Tutti","Breve","Mezza giornata","Giornata intera"];
+    const DURATION_OPTIONS = ["Tutti","< 2h","2-4h","> 4h"];
+    const HIGHWAY_OPTIONS = ["Tutti","Con autostrade","Senza autostrade"];
+
+    const KEY = "curve_maps_complete_v1";
+    const screens = {
+      home:document.getElementById("home"), detail:document.getElementById("detail"),
+      create:document.getElementById("create"), saved:document.getElementById("saved"),
+      map:document.getElementById("map"), profile:document.getElementById("profile")
+    };
+    let maps = {};
+    let createSearchTimer = null;
+    let autocompleteTimers = {};
+    const autocompleteCache = {};
+
+    function searchPlaces(query, inputId){
+      if(autocompleteTimers[inputId]) clearTimeout(autocompleteTimers[inputId]);
+      if(!query || query.length < 2){
+        const dropdown = document.getElementById(`${inputId}-dropdown`);
+        if(dropdown) dropdown.classList.remove('show');
+        return;
+      }
+      const cacheKey = `${query.toLowerCase()}`;
+      const dropdown = document.getElementById(`${inputId}-dropdown`);
+      if(!dropdown) return;
+      if(cacheKey in autocompleteCache){
+        renderAutocompleteSuggestions(autocompleteCache[cacheKey], inputId);
+        return;
+      }
+      dropdown.innerHTML = `<div class="autocomplete-loading">Ricerca in corso...</div>`;
+      dropdown.classList.add('show');
+      autocompleteTimers[inputId] = setTimeout(async ()=>{
+        try{
+          const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=7&countrycodes=it`;
+          const resp = await fetch(url, {headers: {"Accept": "application/json"}});
+          const data = await resp.json();
+          autocompleteCache[cacheKey] = data || [];
+          renderAutocompleteSuggestions(data || [], inputId);
+        }catch(e){
+          dropdown.innerHTML = `<div class="autocomplete-loading">Errore nella ricerca</div>`;
+        }
+      }, 240);
+    }
+    function renderAutocompleteSuggestions(results, inputId){
+      const dropdown = document.getElementById(`${inputId}-dropdown`);
+      if(!dropdown) return;
+      if(!results.length){
+        dropdown.innerHTML = `<div class="autocomplete-loading">Nessun risultato</div>`;
+        return;
+      }
+      window.autocompleteData = window.autocompleteData || {};
+      const dataId = `ac_${Date.now()}_${Math.random().toString(36).substr(2,9)}`;
+      window.autocompleteData[dataId] = results;
+      
+      dropdown.innerHTML = results.map((r, idx) => {
+        const escapedName = esc(r.display_name);
+        return `<div class="autocomplete-item" onclick="selectPlaceFromData('${dataId}', ${idx}, '${inputId}')">${escapedName}</div>`;
+      }).join('');
+    }
+    function selectPlaceFromData(dataId, idx, inputId){
+      const results = window.autocompleteData[dataId];
+      if(!results || !results[idx]) return;
+      const r = results[idx];
+      selectPlace(r.display_name, r.lat, r.lon, inputId);
+    }
+
+    function selectPlace(name, lat, lon, inputId){
+      const input = document.getElementById(inputId);
+      const dropdown = document.getElementById(`${inputId}-dropdown`);
+      if(input) input.value = name;
+      if(dropdown) dropdown.classList.remove('show');
+      if(inputId === 'start-input'){
+        state.start = name;
+        state.startCoords = [parseFloat(lat), parseFloat(lon)];
+        state.placeCoords[name] = state.startCoords;
+        save();
+        if(createSearchTimer) clearTimeout(createSearchTimer);
+        createSearchTimer = setTimeout(() => { drawCreateMap(); }, 300);
+      } else if(inputId === 'stop-input'){
+        state.pendingStopCoords = [parseFloat(lat), parseFloat(lon)];
+      }
+    }
+
+
+    const state = load();
+    function load(){
+      try { const raw = localStorage.getItem(KEY); if(raw){ const s=JSON.parse(raw); s.startCoords = s.startCoords || COORDS[s.start] || DEFAULT_CENTER; s.stopCoords = s.stopCoords || []; s.placeCoords = s.placeCoords || {}; s.allowHighways = typeof s.allowHighways === 'boolean' ? s.allowHighways : true; s.myTours = s.myTours || []; s.search = s.search || ""; s.filterRegion = s.filterRegion || "Tutti"; s.filterLevel = s.filterLevel || "Tutti"; s.filterRouteType = s.filterRouteType || "Tutti"; s.filterDuration = s.filterDuration || "Tutti"; s.filterHighway = s.filterHighway || "Tutti"; s.pendingStopCoords = null; return s;} } catch(e){}
+      return {routes:defaultRoutes,active:"home",selected:1,filter:"Tutti",start:"Milano",startCoords:COORDS["Milano"],stops:["Lago Maggiore","Domodossola","Passo del Sempione"],stopCoords:[COORDS["Lago Maggiore"],COORDS["Domodossola"],COORDS["Passo del Sempione"]],placeCoords:{},userLocation:null,allowHighways:true,myTours:[],search:"",filterRegion:"Tutti",filterLevel:"Tutti",filterRouteType:"Tutti",filterDuration:"Tutti",filterHighway:"Tutti",pendingStopCoords:null};
+    }
+    function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+    function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.remove("show"),1800)}
+    function go(name){
+      console.log("go called with:", name);
+      state.active=name; save();
+      Object.entries(screens).forEach(([k,v])=>v.classList.toggle("active",k===name));
+      document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.nav===name || (name==="detail" && b.dataset.nav==="home")));
+      render(); window.scrollTo({top:0,behavior:"smooth"});
+    }
+    const urlParams = new URLSearchParams(window.location.search);
+    const sharedRoute = Number(urlParams.get("route"));
+    if(sharedRoute && state.routes.some(r=>r.id===sharedRoute)){
+      state.selected = sharedRoute;
+      state.active = "detail";
+    }
+    function route(){return state.routes.find(r=>r.id===state.selected)||state.routes[0]}
+    function openRoute(id){state.selected=id;save();go("detail")}
+    function toggleFav(id){const r=state.routes.find(x=>x.id===id); if(!r)return; r.favorite=!r.favorite; save(); render(); toast(r.favorite?"Giro salvato":"Rimosso dai salvati")}
+    function complete(id){const r=state.routes.find(x=>x.id===id); if(!r)return; r.completed=true; save(); render(); toast("Giro completato")}
+    function setFilter(f){state.filter=f;save();renderHome()}
+    function fillStop(s){
+      const input=document.getElementById("stop-input");
+      if(input){ input.value=s; input.focus(); }
+      const dropdown=document.getElementById("stop-input-dropdown");
+      if(dropdown) dropdown.classList.remove('show');
+      searchPlaces(s, "stop-input");
+    }
+
+    function addStop(){
+      const input=document.getElementById("stop-input"); const val=input.value.trim();
+      if(!val)return toast("Scrivi una tappa");
+      state.stops.push(val);
+      state.stopCoords.push(state.pendingStopCoords || null);
+      state.pendingStopCoords = null;
+      save(); input.value=""; renderCreate(); attachMaps(); toast("Tappa aggiunta");
+    }
+    function removeStop(i){
+      state.stops.splice(i,1);
+      state.stopCoords.splice(i,1);
+      save();renderCreate();attachMaps();
+    }
+    function moveStop(i,d){
+      const j=i+d;if(j<0||j>=state.stops.length)return;
+      [state.stops[i],state.stops[j]]=[state.stops[j],state.stops[i]];
+      [state.stopCoords[i],state.stopCoords[j]]=[state.stopCoords[j],state.stopCoords[i]];
+      save();renderCreate();attachMaps();
+    }
+    async function saveCustom(){
+      const input=document.getElementById("start-input"); state.start=input.value.trim()||"Partenza";
+      await resolveStartCoords();
+      await resolveStopsCoords();
+      const coords=createCoords();
+      const base=80+state.stops.length*35;
+      const distance=Math.round(base*(state.allowHighways?1:1.1));
+      const hours=(distance/(state.allowHighways?55:45)).toFixed(1);
+      const r={id:Date.now(),name:`${state.start} Adventure`,distance,duration:`${hours}h`,level:state.stops.length>=4?"Esperto":"Medio",region:"Custom",type:distance>160?"Giornata intera":"Mezza giornata",description:`Percorso creato da te con partenza da ${state.start} e ${state.stops.length} tappe.`,short:`Roadbook personalizzato da ${state.start}.`,stops:[state.start,...state.stops],coords,curves:40+state.stops.length*12,elevation:`+${500+state.stops.length*200} m`,surface:state.allowHighways?"Autostrade e strade secondarie":"Strade secondarie e panoramiche",completed:false,favorite:true,highlights:[state.allowHighways?"Include autostrade per il percorso più veloce":"Evita le autostrade per un viaggio più scenic","Percorso creato su misura","Condivisibile con amici","Perfetto per il beta test"],useHighways:state.allowHighways};
+      state.routes.unshift(r); state.selected=r.id; save(); toast("Giro creato"); go("detail");
+    }
+    function locateMe(){
+      if(!navigator.geolocation)return toast("Geolocalizzazione non supportata");
+      navigator.geolocation.getCurrentPosition(p=>{state.userLocation=[p.coords.latitude,p.coords.longitude];save();renderMap();attachMaps();toast("Posizione trovata")},()=>toast("Posizione non disponibile"),{enableHighAccuracy:true,timeout:7000});
+    }
+    function setHighways(value){state.allowHighways = value; save(); renderCreate(); attachMaps();}
+    function setHomeFilter(key,value){ state[key]=value; save(); renderHome(); }
+    function filterRoute(r){
+      if(state.search && !`${r.name} ${r.description} ${r.stops.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())) return false;
+      if(state.filterRegion !== "Tutti" && r.region !== state.filterRegion) return false;
+      if(state.filterLevel !== "Tutti" && r.level !== state.filterLevel) return false;
+      if(state.filterRouteType !== "Tutti" && r.type !== state.filterRouteType) return false;
+      if(state.filterDuration !== "Tutti"){
+        const h = parseFloat(r.duration) || 0;
+        if(state.filterDuration === "< 2h" && h >= 2) return false;
+        if(state.filterDuration === "2-4h" && (h < 2 || h > 4)) return false;
+        if(state.filterDuration === "> 4h" && h <= 4) return false;
+      }
+      if(state.filterHighway !== "Tutti"){
+        if(state.filterHighway === "Con autostrade" && r.useHighways===false) return false;
+        if(state.filterHighway === "Senza autostrade" && r.useHighways!==false) return false;
+      }
+      return true;
+    }
+    function toggleMyTour(id){
+      const idx = state.myTours.indexOf(id);
+      if(idx >= 0){ state.myTours.splice(idx,1); toast("Rimosso da I miei tour"); }
+      else { state.myTours.push(id); toast("Aggiunto a I miei tour"); }
+      save(); render();
+    }
+    function inMyTour(id){ return state.myTours.includes(id); }
+    function copyShareLink(routeId){
+      const url = `${window.location.origin}${window.location.pathname}?route=${routeId}`;
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(url).then(()=>toast("Link copiato negli appunti")).catch(()=>{ window.prompt("Copia il link manualmente", url); });
+      } else {
+        window.prompt("Copia il link manualmente", url);
+      }
+    }
+    function generateGPX(coords,name){
+      const points = coords.map((c,i)=>`    <wpt lat="${c[0]}" lon="${c[1]}"><name>${i===0?"Partenza":"Tappa "+i}</name></wpt>`).join("\n");
+      const track = coords.map(c=>`        <trkpt lat="${c[0]}" lon="${c[1]}"/>`).join("\n");
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Curve Beta Maps" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${name}</name></metadata>\n${points}\n  <trk><name>${name}</name><trkseg>\n${track}\n  </trkseg></trk>\n</gpx>`;
+    }
+    function generateKML(coords,name){
+      const placemarks = coords.map((c,i)=>`      <Placemark><name>${i===0?"Partenza":"Tappa "+i}</name><Point><coordinates>${c[1]},${c[0]},0</coordinates></Point></Placemark>`).join("\n");
+      const line = coords.map(c=>`${c[1]},${c[0]},0`).join(" ");
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document><name>${name}</name>\n${placemarks}\n    <Placemark><name>${name} percorso</name><LineString><tessellate>1</tessellate><coordinates>${line}</coordinates></LineString></Placemark>\n  </Document>\n</kml>`;
+    }
+    function downloadFile(content, filename, mime){
+      const blob = new Blob([content], {type:mime});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=filename; a.click();
+      URL.revokeObjectURL(url);
+    }
+    function exportGPX(){ const r=route(); if(!r) return; downloadFile(generateGPX(r.coords,r.name), `${r.name.replace(/\s+/g,'_')}.gpx`, 'application/gpx+xml'); }
+    function exportKML(){ const r=route(); if(!r) return; downloadFile(generateKML(r.coords,r.name), `${r.name.replace(/\s+/g,'_')}.kml`, 'application/vnd.google-earth.kml+xml'); }
+    function resetBeta(){localStorage.removeItem(KEY);location.reload()}
+
+    function getCoordsForLocation(name){
+      if(!name) return null;
+      const key=String(name).trim();
+      return COORDS[key] || state.placeCoords[key] || null;
+    }
+    async function resolveLocation(name){
+      const key=String(name||"").trim();
+      if(!key) return null;
+      const known = getCoordsForLocation(key);
+      if(known) return known;
+      try{
+        const url=`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(key)}&limit=1`;
+        const resp=await fetch(url,{headers:{"Accept":"application/json"}});
+        const data=await resp.json();
+        if(Array.isArray(data) && data.length){
+          const coords=[parseFloat(data[0].lat),parseFloat(data[0].lon)];
+          state.placeCoords[key]=coords;
+          save();
+          return coords;
+        }
+      }catch(e){}
+      return null;
+    }
+    async function resolveStartCoords(){
+      const name=String(state.start||"").trim();
+      if(!name){ state.startCoords = DEFAULT_CENTER; return state.startCoords; }
+      const coords = await resolveLocation(name);
+      if(coords){ state.startCoords = coords; state.startName = name; return coords; }
+      if(state.startCoords && state.startName === name){ return state.startCoords; }
+      return state.startCoords || DEFAULT_CENTER;
+    }
+    async function resolveStopsCoords(){
+      await Promise.all(state.stops.map(async (stop, index)=>{
+        const coords = await resolveLocation(stop) || state.stopCoords[index] || COORDS[stop] || DEFAULT_CENTER;
+        state.stopCoords[index] = coords;
+      }));
+      save();
+      return state.stopCoords;
+    }
+
+    function header(eyebrow,title,sub,left=""){return `<div class="header"><div class="row"><div style="display:flex;gap:12px;align-items:flex-start">${left}<div><div class="eyebrow">${eyebrow}</div><div class="title">${title}</div>${sub?`<div class="subtitle">${sub}</div>`:""}</div></div></div></div>`}
+    function metric(label,value){return `<div class="metric"><div class="label">${label}</div><div class="value">${value}</div></div>`}
+    function routeCard(r){return `<article class="card"><div class="hero"><div class="row" style="width:100%;align-items:flex-end"><div><span class="chip">${r.level}</span><h3 style="margin-top:12px;font-size:22px">${r.name}</h3><p class="subtitle" style="color:#d4d4d8">${r.short}</p></div><button class="topAction" onclick="toggleFav(${r.id})">${r.favorite?"♥":"♡"}</button></div></div><div class="metrics">${metric("Distanza",r.distance+" km")}${metric("Durata",r.duration)}${metric("Curve",r.curves)}</div><p class="desc">${r.description}</p><div class="tagList">${r.stops.map(s=>`<span class="tag">${s}</span>`).join("")}</div><div class="btnGrid"><button class="btn primary" onclick="openRoute(${r.id})">Apri giro</button><button class="btn secondary" onclick="toggleFav(${r.id})">${r.favorite?"Rimuovi":"Salva"}</button></div></article>`}
+
+    function renderHome(){
+      const list=state.routes.filter(filterRoute);
+      screens.home.innerHTML = header("Curve","Trova il tuo prossimo giro","Percorsi pensati per chi vive la moto davvero") +
+      `<div class="content"><div class="card"><div class="row"><div><p style="color:var(--muted);font-size:14px">Vicino a te</p><h2 style="margin-top:6px;font-size:22px">Giri consigliati per oggi</h2></div><span class="chip">Maps live</span></div><div style="margin-top:14px"><input class="inline" style="width:100%;padding:12px 14px;border-radius:18px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text);" placeholder="Cerca per nome, tappa o descrizione" value="${esc(state.search)}" oninput="setHomeFilter('search', this.value)" /></div><div class="pillRow">${REGION_OPTIONS.map(f=>`<button class="pill ${state.filterRegion===f?"active":""}" onclick="setHomeFilter('filterRegion','${f}')">${f}</button>`).join("")}</div><div class="pillRow">${LEVEL_OPTIONS.map(f=>`<button class="pill ${state.filterLevel===f?"active":""}" onclick="setHomeFilter('filterLevel','${f}')">${f}</button>`).join("")}</div><div class="pillRow">${TYPE_OPTIONS.map(f=>`<button class="pill ${state.filterRouteType===f?"active":""}" onclick="setHomeFilter('filterRouteType','${f}')">${f}</button>`).join("")}</div><div class="pillRow">${DURATION_OPTIONS.map(f=>`<button class="pill ${state.filterDuration===f?"active":""}" onclick="setHomeFilter('filterDuration','${f}')">${f}</button>`).join("")}</div><div class="pillRow">${HIGHWAY_OPTIONS.map(f=>`<button class="pill ${state.filterHighway===f?"active":""}" onclick="setHomeFilter('filterHighway','${f}')">${f}</button>`).join("")}</div></div>${list.map(routeCard).join("")}</div>`;
+    }
+    function renderDetail(){
+      const r=route();
+      screens.detail.innerHTML = header("Dettaglio giro",r.name,`${r.region} • ${r.type}`,`<button class="topAction" onclick="go('home')">←</button>`) +
+      `<div class="content"><div class="card routeHero"><div><span class="chip">${r.level}</span>${typeof r.useHighways === 'boolean' ? `<span class="chip">${r.useHighways ? "Autostrade" : "No autostrade"}</span>` : "" }<span class="chip">${r.curves} curve</span><span class="chip">${r.distance} km</span><h2 style="margin-top:12px;font-size:26px">${r.name}</h2><p class="subtitle" style="color:#e4e4e7">${r.short}</p></div></div><div class="metrics two">${metric("Distanza",r.distance+" km")}${metric("Durata",r.duration)}${metric("Dislivello",r.elevation)}${metric("Fondo",r.surface)}</div><div class="card"><p style="font-size:14px;color:var(--muted)">Azioni</p><div class="btnGrid"><button class="btn primary" onclick="toggleMyTour(${r.id})">${inMyTour(r.id)?"Rimosso da I miei tour":"Aggiungi a I miei tour"}</button><button class="btn secondary" onclick="copyShareLink(${r.id})">Condividi link</button><button class="btn secondary" onclick="exportGPX()">Esporta GPX</button><button class="btn secondary" onclick="exportKML()">Esporta KML</button></div></div><div class="card"><p style="font-size:14px;color:var(--muted)">Mappa del giro</p><h3 style="margin-top:6px;font-size:20px">Tracciato completo</h3><div class="leafletWrap"><div id="detailMap"></div></div></div><div class="card"><p style="font-size:14px;color:var(--muted)">Descrizione</p><p class="desc">${r.description}</p></div><div class="card"><p style="font-size:14px;color:var(--muted)">Punti forti</p><div class="list">${r.highlights.map(h=>`<div class="item" style="justify-content:flex-start"><span style="color:var(--accentSoft)">✓</span><span>${h}</span></div>`).join("")}</div></div><div class="card"><p style="font-size:14px;color:var(--muted)">Tappe</p><div class="list">${r.stops.map((s,i)=>`<div class="item"><div><b>${i+1}. ${s}</b><div class="small">Tappa del percorso</div></div></div>`).join("")}</div></div><div class="btnGrid three"><button class="btn primary" onclick="complete(${r.id})">Completato</button><button class="btn secondary" onclick="toggleFav(${r.id})">${r.favorite?"Salvato":"Salva"}</button><button class="btn secondary" onclick="copyShareLink(${r.id})">Condividi</button></div></div>`;
+    }
+    function renderCreate(){
+      const base=80+state.stops.length*35;
+      const dist=Math.round(base*(state.allowHighways?1:1.1));
+      const hrs=(dist/(state.allowHighways?55:45)).toFixed(1);
+      screens.create.innerHTML=header("Crea giro","Costruisci percorso","Partenza, tappe e condivisione") +
+      `<div class="content"><div class="card"><p style="font-size:14px;color:var(--muted)">Mappa reale</p><h3 style="margin-top:6px;font-size:20px">Il tuo percorso</h3><div class="leafletWrap big" style="height:380px;margin-top:14px"><div id="createMap"></div></div></div><div class="card"><p style="font-size:14px;color:var(--muted)">Partenza</p><div class="autocomplete-wrapper"><input id="start-input" placeholder="Cerca un luogo..." value="${esc(state.start)}" /><div id="start-input-dropdown" class="autocomplete-dropdown"></div></div></div><div class="card"><p style="font-size:14px;color:var(--muted)">Preferenze percorso</p><h3 style="margin-top:6px;font-size:20px">Usa autostrade</h3><div class="btnGrid" style="margin-top:12px"><button class="btn secondary ${state.allowHighways?"active":""}" onclick="setHighways(true)">Con autostrade</button><button class="btn secondary ${!state.allowHighways?"active":""}" onclick="setHighways(false)">Senza autostrade</button></div><p class="small" style="margin-top:10px">${state.allowHighways?"Il percorso può includere autostrade per scegliere il percorso più veloce.":"Evita le autostrade per un giro più panoramico."}</p></div><div class="card"><p style="font-size:14px;color:var(--muted)">Aggiungi tappa</p><h3 style="margin-top:6px;font-size:20px">Roadmap del giro</h3><div class="inline" style="margin-top:14px"><div style="flex:1;position:relative"><input id="stop-input" placeholder="Cerca tappa..." /><div id="stop-input-dropdown" class="autocomplete-dropdown"></div></div><button class="btn primary" onclick="addStop()">Aggiungi</button></div><div class="suggestions">${SUGGESTIONS.map(s=>`<button class="suggestion" onclick="fillStop('${s}')">${s}</button>`).join("")}</div><div class="list">${state.stops.map((s,i)=>`<div class="item"><div><b>${s}</b><div class="small">Tappa ${i+1}</div></div><div style="display:flex;gap:6px"><button class="topAction" style="width:36px;height:36px;border-radius:12px" onclick="moveStop(${i},-1)">↑</button><button class="topAction" style="width:36px;height:36px;border-radius:12px" onclick="moveStop(${i},1)">↓</button><button class="topAction" style="width:36px;height:36px;border-radius:12px" onclick="removeStop(${i})">×</button></div></div>`).join("")}</div></div><div class="card"><p style="font-size:14px;color:var(--muted)">Totale stimato</p><p style="margin-top:10px;font-size:28px;font-weight:800">~${dist} km • ${hrs}h</p></div><div class="btnGrid"><button class="btn primary" onclick="saveCustom()">Salva giro</button><button class="btn secondary" onclick="toast('Demo: link condiviso')">Condividi</button></div></div>`;
+      const startInput=document.getElementById("start-input"); if(startInput){
+        startInput.addEventListener("input",e=>{
+          const query=e.target.value.trim();
+          searchPlaces(query, "start-input");
+          state.start=e.target.value; save();
+        });
+        startInput.addEventListener("blur",()=>setTimeout(()=>{
+          const dropdown=document.getElementById("start-input-dropdown");
+          if(dropdown) dropdown.classList.remove('show');
+        },150));
+      }
+      const stopInput=document.getElementById("stop-input"); if(stopInput){
+        stopInput.addEventListener("input",e=>{
+          const query=e.target.value.trim();
+          searchPlaces(query, "stop-input");
+        });
+        stopInput.addEventListener("blur",()=>setTimeout(()=>{
+          const dropdown=document.getElementById("stop-input-dropdown");
+          if(dropdown) dropdown.classList.remove('show');
+        },150));
+      }
+      resolveStartCoords().then(drawCreateMap).catch(drawCreateMap);
+    }
+
+    function renderSaved(){
+      const favs=state.routes.filter(r=>r.favorite);
+      const tours=state.routes.filter(r=>inMyTour(r.id));
+      screens.saved.innerHTML=header("Salvati","I tuoi giri","I tuoi tour e preferiti")+
+      `<div class="content"><div class="card"><h3 style="margin-bottom:10px">I miei tour</h3>${tours.length? tours.map(r=>`<button class="item" onclick="openRoute(${r.id})"><div style="text-align:left"><b style="font-size:18px">${r.name}</b><div class="small">${r.distance} km • ${r.duration} • ${r.region}</div></div><span style="color:var(--accentSoft)">★</span></button>`).join(""):`<div class="card" style="text-align:center"><h3>Nessun tour salvato</h3><p class="subtitle">Aggiungi un percorso a I miei tour dal dettaglio.</p></div>`}</div><div class="card"><h3 style="margin-bottom:10px">Preferiti</h3>${favs.length?favs.map(r=>`<button class="item" onclick="openRoute(${r.id})"><div style="text-align:left"><b style="font-size:18px">${r.name}</b><div class="small">${r.distance} km • ${r.duration} • ${r.region}</div></div><span style="color:var(--accentSoft)">♥</span></button>`).join(""):`<div class="card" style="text-align:center"><h3>Nessun giro preferito</h3><p class="subtitle">Salva i percorsi con il cuore per trovarli velocemente.</p></div>`}</div></div>`;
+    }
+    function renderMap(){
+      screens.map.innerHTML=header("Mappa","Esplora i giri","Vista reale dei percorsi disponibili")+
+      `<div class="content"><div class="card"><div class="row"><div><p style="font-size:14px;color:var(--muted)">Mappa reale</p><h3 style="margin-top:6px;font-size:20px">Percorsi disponibili</h3></div><button class="btn secondary" style="padding:10px 12px" onclick="locateMe()">La mia posizione</button></div><div class="leafletWrap big"><div id="exploreMap"></div></div></div>${state.routes.map(r=>`<button class="item" onclick="openRoute(${r.id})"><div style="text-align:left"><b style="font-size:18px">${r.name}</b><div class="small">${r.distance} km • ${r.level} • ${r.region}</div></div><span>→</span></button>`).join("")}</div>`;
+    }
+    function renderProfile(){
+      const completed=state.routes.filter(r=>r.completed).length; const km=state.routes.filter(r=>r.completed).reduce((s,r)=>s+r.distance,0);
+      screens.profile.innerHTML=header("Profilo","Fabio","Rider level: creator mode")+
+      `<div class="content"><div class="card"><div class="row" style="justify-content:flex-start"><div class="topAction" style="width:64px;height:64px;border-radius:22px;background:rgba(249,115,22,.12);border-color:rgba(249,115,22,.25)">🏍️</div><div><b style="font-size:22px">Curve Rider</b><div class="small">Creator, esploratore, maniaco dei giri belli</div></div></div></div><div class="metrics two">${metric("Giri completati",completed)}${metric("Km totali",km)}</div><div class="card"><p style="font-size:14px;color:var(--muted)">Beta controls</p><div class="btnGrid"><button class="btn secondary" onclick="toast('Storage attivo nel browser')">Storage attivo</button><button class="btn secondary" onclick="resetBeta()">Reset beta</button></div></div></div>`;
+    }
+
+    function baseMap(id){
+      if(maps[id]){maps[id].remove();delete maps[id]}
+      const map=L.map(id,{zoomControl:true});
+      const osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+      const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"&copy; Esri"});
+      const traffic=L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});
+      const baseLayers={"Stradale":osm,"Satellite":satellite,"Traffico":traffic};
+      map.layerControl = L.control.layers(baseLayers, {}, {collapsed:false}).addTo(map);
+      maps[id]=map; return map;
+    }
+    function formatCoordinatesForOsrm(coords){
+      return coords.map(c=>`${c[1]},${c[0]}`).join(";");
+    }
+    async function getRoute(coords, allowHighways=true){
+      if(!coords || coords.length<2) return null;
+      const path = formatCoordinatesForOsrm(coords);
+      const service = "https://router.project-osrm.org/route/v1/driving/";
+      const baseParams = {geometries:"geojson",overview:"full"};
+      const params = new URLSearchParams(baseParams);
+      if(!allowHighways) params.set("exclude","motorway");
+      try{
+        const response = await fetch(`${service}${path}?${params.toString()}`);
+        const data = await response.json();
+        if(data.code === "Ok" && data.routes && data.routes[0] && data.routes[0].geometry){
+          return data.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+        }
+        if(!allowHighways && data.code === "InvalidValue"){
+          console.warn("OSRM exclude=motorway non supportato, riprovo senza filtro");
+          const fallback = new URLSearchParams(baseParams);
+          const fallbackResponse = await fetch(`${service}${path}?${fallback.toString()}`);
+          const fallbackData = await fallbackResponse.json();
+          if(fallbackData.code === "Ok" && fallbackData.routes && fallbackData.routes[0] && fallbackData.routes[0].geometry){
+            return fallbackData.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+          }
+        }
+      }catch(e){ console.warn("Routing OSRM failed", e); }
+      return null;
+    }
+    async function drawRoute(id,r){
+      const map=baseMap(id);
+      const coords=r.coords?.length?r.coords:[[45.4642,9.19]];
+      const routeCoords = await getRoute(coords, r.useHighways!==false) || coords;
+      const poly=L.polyline(routeCoords,{color:"#f97316",weight:5,opacity:.9}).addTo(map);
+      if(map.layerControl) map.layerControl.addOverlay(poly,"Percorso veloce");
+      coords.forEach((c,i)=>L.marker(c).addTo(map).bindPopup(`<b>${r.stops[i]||r.name}</b>`));
+      if(state.userLocation)L.circleMarker(state.userLocation,{radius:8,color:"#22c55e",fillColor:"#22c55e",fillOpacity:.9}).addTo(map).bindPopup("La tua posizione");
+      if(routeCoords.length>1){ map.fitBounds(poly.getBounds(),{padding:[22,22]}); }
+      else { map.setView(coords[0],13); }
+      setTimeout(()=>map.invalidateSize(),80);
+    }
+    function createCoords(){
+      const start = state.startCoords || getCoordsForLocation(state.start) || DEFAULT_CENTER;
+      const stops = state.stops.map((stop,index)=>state.stopCoords[index] || getCoordsForLocation(stop) || DEFAULT_CENTER);
+      return [start, ...stops];
+    }
+    async function drawCreateMap(){
+      if(!document.getElementById("createMap"))return;
+      await Promise.all([resolveStartCoords(), resolveStopsCoords()]);
+      const coords=createCoords(); const map=baseMap("createMap");
+      const routeCoords = await getRoute(coords, state.allowHighways) || coords;
+      const poly=L.polyline(routeCoords,{color:"#f97316",weight:5,opacity:.9}).addTo(map);
+      if(map.layerControl) map.layerControl.addOverlay(poly,"Percorso veloce");
+      coords.forEach((c,i)=>{
+        const marker=L.marker(c,{draggable:true}).addTo(map).bindPopup(i===0?`<b>Partenza</b><br>${state.start}`:`<b>Tappa ${i}</b><br>${state.stops[i-1]||""}`);
+        marker.on("dragend",()=>{
+          const pos=marker.getLatLng();
+          if(i===0){ state.startCoords=[pos.lat,pos.lng]; }
+          else { state.stopCoords[i-1]=[pos.lat,pos.lng]; }
+          save();
+          drawCreateMap();
+        });
+      });
+      if(state.userLocation) L.circleMarker(state.userLocation,{radius:8,color:"#22c55e",fillColor:"#22c55e",fillOpacity:.9}).addTo(map).bindPopup("La tua posizione");
+      if(routeCoords.length>1){ map.fitBounds(poly.getBounds(),{padding:[22,22]}); }
+      else { map.setView(coords[0],13); }
+      setTimeout(()=>map.invalidateSize(),80);
+    }
+    function drawExploreMap(){
+      if(!document.getElementById("exploreMap"))return;
+      const map=baseMap("exploreMap"); const group=[];
+      state.routes.forEach(r=>{if(r.coords?.length){const poly=L.polyline(r.coords,{color:"#f97316",weight:4,opacity:.75}).addTo(map);poly.on("click",()=>openRoute(r.id));L.marker(r.coords[0]).addTo(map).bindPopup(`<b>${r.name}</b><br>${r.distance} km`);group.push(poly)}});
+      if(state.userLocation)L.circleMarker(state.userLocation,{radius:8,color:"#22c55e",fillColor:"#22c55e",fillOpacity:.9}).addTo(map).bindPopup("La tua posizione");
+      if(group.length)map.fitBounds(L.featureGroup(group).getBounds(),{padding:[25,25]});else map.setView([45.5,9.2],7);
+      setTimeout(()=>map.invalidateSize(),80);
+    }
+    function attachMaps(){
+      if(document.getElementById("detailMap"))drawRoute("detailMap",route());
+      if(document.getElementById("createMap"))drawCreateMap();
+      if(document.getElementById("exploreMap"))drawExploreMap();
+    }
+    function render(){renderHome();renderDetail();renderCreate();renderSaved();renderMap();renderProfile();setTimeout(attachMaps,30)}
+    function esc(s){return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;")}
+
+    document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.nav)));
+    window.go=go;window.openRoute=openRoute;window.toggleFav=toggleFav;window.complete=complete;window.setFilter=setFilter;window.fillStop=fillStop;window.addStop=addStop;window.removeStop=removeStop;window.moveStop=moveStop;window.saveCustom=saveCustom;window.locateMe=locateMe;window.toast=toast;window.resetBeta=resetBeta;window.selectPlaceFromData=selectPlaceFromData;window.searchPlaces=searchPlaces;window.setHighways=setHighways;window.setHomeFilter=setHomeFilter;window.copyShareLink=copyShareLink;window.exportGPX=exportGPX;window.exportKML=exportKML;window.toggleMyTour=toggleMyTour;
+    window.autocompleteData = window.autocompleteData || {};
+    window.addEventListener('error', e => {
+      console.error('Global error captured:', e.message, e.filename, e.lineno, e.colno, e.error);
+      toast('Errore JS rilevato, guarda la console');
+    });
+    window.addEventListener('unhandledrejection', e => {
+      console.error('Unhandled promise rejection:', e.reason);
+      toast('Errore promessa non gestita, guarda la console');
+    });
+    render();
+  </script>
+</body>
+</html>
